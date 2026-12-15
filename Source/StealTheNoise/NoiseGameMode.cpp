@@ -18,6 +18,11 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "CollisionQueryParams.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/Pawn.h"
+#include "Misc/PackageName.h"
+#include "UObject/UObjectGlobals.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -38,6 +43,16 @@ namespace
     const FColor Colors[] = {FColor(250,177,50), FColor(80,183,255), FColor(255,84,94), FColor(84,244,157), FColor(242,198,133)};
     static_assert(UE_ARRAY_COUNT(Points) == UE_ARRAY_COUNT(Labels));
     static_assert(UE_ARRAY_COUNT(Points) == UE_ARRAY_COUNT(Colors));
+#if !UE_SERVER
+    template <typename AssetType>
+    AssetType* LoadHotelAsset(const FString& ObjectPath)
+    {
+        // On a clean checkout the material commandlet runs before any hotel packages exist.
+        const FString PackageName = FPackageName::ObjectPathToPackageName(ObjectPath);
+        if (!FPackageName::DoesPackageExist(PackageName)) return nullptr;
+        return LoadObject<AssetType>(nullptr, *ObjectPath);
+    }
+#endif
     ANoiseArena* ArenaFor(UWorld* World)
     {
         if (!World) return nullptr;
@@ -78,7 +93,7 @@ ANoiseArena::ANoiseArena()
         Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Batch->SetCanEverAffectNavigation(false);
         const FString Path = FString::Printf(TEXT("/Game/Hotel/Finishes/M_NS_%s.M_NS_%s"), Name, Name);
-        if (auto* Material = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn))
+        if (auto* Material = LoadHotelAsset<UMaterialInterface>(Path))
             Batch->SetMaterial(0, Material);
         Finishes.Add(Batch);
     }
@@ -91,9 +106,9 @@ ANoiseArena::ANoiseArena()
         Light->SetupAttachment(GetRootComponent());
         Light->SetRelativeLocation(Fixture.Center);
         Light->SetMobility(EComponentMobility::Movable);
-        Light->IntensityUnits = ELightUnits::Lumens;
-        Light->bUseTemperature = true;
-        Light->Temperature = Fixture.Kelvin;
+        Light->SetIntensityUnits(ELightUnits::Lumens);
+        Light->SetUseTemperature(true);
+        Light->SetTemperature(Fixture.Kelvin);
         Light->SetIntensity(Fixture.Lumens);
         Light->SetAttenuationRadius(Fixture.Radius);
         Light->SetSourceRadius(8.f);
@@ -118,22 +133,21 @@ ANoiseArena::ANoiseArena()
             FVector(4.30, NoiseHotel::Tread / 100.0, Height / 100.0), true);
     }
     #if !UE_SERVER
-    for (int32 I = 0; I < UE_ARRAY_COUNT(Points); ++I)
+    for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(Points)); ++I)
     {
         auto* Marker = Box(*FString::Printf(TEXT("Marker%d"), I), Points[I] - FVector(0, 0, I == 2 ? 19 : 0), I == 2 ? FVector(.086,.054,.008) : FVector(.16,.06,.29), false);
         if (I == static_cast<int32>(Noise::Station::Lounge)) Marker->SetVisibility(false);
-        Marker->SetMaterial(0, Finishes[4]->GetMaterial(0));
         const TCHAR* PropPath = I < 2 ? TEXT("/Game/Hotel/Props/SM_Hotel_CallPanel_01.SM_Hotel_CallPanel_01")
             : I == 2 ? TEXT("/Game/Hotel/Props/SM_Hotel_Keycard_01.SM_Hotel_Keycard_01") : nullptr;
-        if (PropPath)
+        UStaticMesh* Prop = PropPath ? LoadHotelAsset<UStaticMesh>(PropPath) : nullptr;
+        if (Prop)
         {
-            if (auto* Prop = LoadObject<UStaticMesh>(nullptr, PropPath, nullptr, LOAD_NoWarn))
-            {
-                Marker->EmptyOverrideMaterials();
-                Marker->SetStaticMesh(Prop);
-                Marker->SetRelativeScale3D(FVector::OneVector);
-                Marker->SetRelativeLocation(I == 2 ? Points[I] - FVector(0,0,19) : Points[I]);
-            }
+            Marker->SetStaticMesh(Prop);
+            Marker->SetRelativeScale3D(FVector::OneVector);
+        }
+        else
+        {
+            Marker->SetMaterial(0, Finishes[4]->GetMaterial(0));
         }
         auto* Sign = CreateDefaultSubobject<UTextRenderComponent>(FName(*FString::Printf(TEXT("Sign%d"), I)));
         Sign->SetupAttachment(GetRootComponent());
@@ -209,7 +223,7 @@ Noise::Station ANoiseArena::Nearest(const APawn* Pawn) const
     Query.AddIgnoredActor(Pawn);
     Noise::Station Result = Noise::Station::None;
     double Best = Reach * Reach;
-    for (int32 I = 0; I < UE_ARRAY_COUNT(Points); ++I)
+    for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(Points)); ++I)
     {
         if (FMath::Abs(Position.Z - Points[I].Z) > 140.0) continue;
         const double Distance = FVector::DistSquared(Position, Points[I]);
@@ -261,7 +275,7 @@ int32 ANoiseArena::SecondsLeft() const
     if (!World) return 0;
     const auto* GS = World->GetGameState();
     const double Now = GS ? GS->GetServerWorldTimeSeconds() : World->GetTimeSeconds();
-    return FMath::Max(0, FMath::CeilToInt(Deadline - Now));
+    return FMath::Max(0, FMath::CeilToInt(static_cast<float>(Deadline - Now)));
 }
 void ANoiseArena::Depart(int32 Id)
 {
@@ -315,7 +329,7 @@ void ANoiseArena::MulticastChime_Implementation(uint8 PositionIndex, uint32 Seri
     PCM.SetNumUninitialized(Samples);
     for (int32 I = 0; I < Samples; ++I) PCM[I] = NoiseAudio::Sample(NoiseAudio::Cue::Chime, I);
     Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()), Samples * sizeof(int16));
-    Audio->bAutoActivate = false;
+    Audio->SetAutoActivate(false);
     Audio->bAllowSpatialization = true;
     Audio->bOverrideAttenuation = true;
     Audio->AttenuationOverrides.bSpatialize = true;

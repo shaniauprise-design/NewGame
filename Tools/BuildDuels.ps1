@@ -2,6 +2,9 @@
 param([Parameter(Mandatory=$true)][string]$EngineRoot)
 $ErrorActionPreference = 'Stop'
 $engine = (Resolve-Path -LiteralPath $EngineRoot).Path
+if (Test-Path -LiteralPath (Join-Path $engine 'Engine/Build/InstalledBuild.txt')) {
+    throw 'Dedicated matches use an Unreal 5.9 source build. For a Launcher playtest run Playtest.cmd.'
+}
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../StealTheNoise.uproject')).Path
 $build = Join-Path $engine 'Engine/Build/BatchFiles/Build.bat'
 $editor = Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'

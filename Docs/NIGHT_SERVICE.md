@@ -6,13 +6,13 @@ The photograph-style frame is a CPU Cycles inspection render of the authored rou
 
 ## Play the route
 
-Build from the repository root on Windows with Visual Studio C++ tools, a Windows SDK and Unreal 5.7:
+Build from the repository root on Windows with Visual Studio C++ tools, a Windows SDK and Unreal 5.9:
 
 ```powershell
-.\Tools\BuildEditor.ps1 -EngineRoot "C:\Program Files\Epic Games\UE_5.7"
+.\Playtest.cmd
 ```
 
-The build script compiles the editor target and runs the bundled editor Python commandlet to save eleven materials under `Content/Hotel/Finishes`. It replaces the generated graphs at those exact names on subsequent builds. Open the project after that process exits. The arena uses the checked-in geometry schedule in every instance of the normal game mode. Set two players, Listen Server, New Editor Window and one audio device per player. The lobby and upper gallery should have warm pools of light under the downlights, readable silhouettes around the privacy screens and distinct carpet, stone, wood and metal responses when moving the camera.
+The build script compiles the editor target and runs the bundled editor Python commandlet to save eleven materials under `Content/Hotel/Finishes`. It replaces the generated graphs at those exact names on subsequent builds. The launcher opens the project after the generation step succeeds. The arena uses the checked-in geometry schedule in every instance of the normal game mode. Set two players, Listen Server, New Editor Window and one audio device per player. The lobby and upper gallery should have warm pools of light under the downlights, readable silhouettes around the privacy screens and distinct carpet, stone, wood and metal responses when moving the camera.
 
 Stand at the lower pedestal and capture the ringing chime. Ride up, plant at the upper pedestal, then return for the card at the concierge desk. The exit is upstairs beside the green service door. Check both listeners, both role assignments, unobstructed lift arrivals and the reset. Listen for silence at the original and a single identical cue upstairs.
 

@@ -10,11 +10,21 @@ Take the keycard, steal the lower chime and ride upstairs. Plant immediately at 
 ## What is in source
 A bronze and stone elevator bank, walnut guest-room bays, a concierge desk lamp, a carpet runner with woven borders, an upstairs service exit, two connected hotel floors, a service stair, a lift call/ride interaction (instant travel placeholder), an identical original and planted chime, a contested keycard, an upstairs extraction, a 90-second round clock, draws, resets and an escape tally. Footsteps and ambience are in the offline palette; they are not hooked into live play yet.
 
-## Open and test on an approved Unreal 5.7 machine
-1. Build the editor target, for example on Windows: `powershell -File Tools/BuildEditor.ps1 -EngineRoot "C:/Program Files/Epic Games/UE_5.7"`. The script also generates the eleven project-owned hotel materials. Open the project after the script finishes.
-2. Open an **Empty Level** without a level-specific game mode or custom player starts. Use **Default Player Start**. The game mode spawns the test set and starts at runtime.
-3. Choose **New Editor Window**, **2 players**, **Play As Listen Server**, and **Create Audio Device for Every Player** in Play settings. [Epic's multiplayer editor guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/testing-multiplayer-in-unreal-engine). Evaluate one listener at a time if both windows share a headset.
-4. **WASD** moves, **mouse** looks, **E** interacts, and **F** calls or rides the lift. Use the east service stair as the alternate route. The ground-floor lift is the original source, the upper lift is the decoy, the card is at the concierge desk and the upper service exit is extraction.
+## First playtest on Windows with Unreal Engine 5.9
+
+1. Extract the entire ZIP into a fresh, writable folder, for example `C:\Games\Noise59`. Keep your previous project folder separate. Sign in to the private repository if GitHub asks.
+2. Use Epic Games Launcher 5.9.x and the Visual Studio **Game development with C++** workload. Epic lists Visual Studio 2022 17.14 as the minimum and recommends VS 2026. Include MSVC x64/x86 tools and a Windows SDK at least 10.0.22621.0. [UE 5.9 Windows requirements](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-5-9-release-notes)
+3. Close any existing editor window for this project. Double-click **Playtest.cmd** in the extracted folder. It checks the installed version, builds the editor module, regenerates the eleven project-owned finish materials and opens the editor. For a custom install, open a terminal here and run `.\Playtest.cmd "D:\Epic Games\UE_5.9"` with the actual engine folder.
+4. In the Play menu choose **New Editor Window (PIE)**, **2 players** and **Play As Listen Server**. Confirm **Create Audio Device for Every Player** in Play settings. The hotel appears at runtime on the Entry map. If another map opens, create an empty level with Default Player Start and the project game mode. Listen to one window at a time when sharing a headset.
+5. Move with WASD and the mouse. Press E to interact and F to call or ride the lift. The ground-floor concierge holds the keycard. Take the chime at the ground lift, then choose the upstairs lift or the radio. Extract at the upper service exit.
+
+### If setup stops
+
+- **Engine check** — use the folder containing the Engine subfolder. Check the installed version under Epic Games Launcher → Unreal Engine → Library. Use Verify on that installation if files are missing.
+- **Build error** — in Visual Studio Installer choose Modify, check C++ tools and SDK versions and close Live Coding. Retry after reviewing the first error in `%LOCALAPPDATA%\UnrealBuildTool\Log.txt`.
+- **Material error** — check `Saved\Logs\HotelMaterials.log` for the first Python error. Keep Python Editor Script Plugin and Editor Scripting Utilities enabled. The commandlet uses Unreal's bundled Python. Generated assets go to `Content\Hotel\Finishes`.
+- **Managed PC** — if Windows policy blocks a tool, use your administrator's approved development setup. The launcher runs with the current user's permissions.
+- **Dedicated tests** — use the [separate 5.9 source engine workflow](Docs/LISTENING_ROOM.md#one-duel-per-dedicated-process). The local two-window playtest uses the Launcher editor.
 
 ## Verification checklist
 - Start both players downstairs. Walk the service stair and confirm it meets the upper deck; check that E does not reach a station on the other floor.

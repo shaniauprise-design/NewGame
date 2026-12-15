@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "TimerManager.h"
 #include "NoiseRules.h"
 #include "NoiseGameMode.generated.h"
 class UAudioComponent;

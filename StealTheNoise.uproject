@@ -1,8 +1,8 @@
 {
   "FileVersion": 3,
-  "EngineAssociation": "5.7",
+  "EngineAssociation": "5.9",
   "Category": "Games",
-  "Description": "Two-player elevator bluff prototype",
+  "Description": "Night Service hotel and listening room, two-player playtest",
   "Modules": [
     {
       "Name": "StealTheNoise",

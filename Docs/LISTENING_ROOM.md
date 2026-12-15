@@ -35,12 +35,12 @@ Use Python 3.10+ and a C++17 compiler for the portable suite. The checked-in sch
 
 Two players share one authoritative arena. The game session caps admissions and the game mode checks capacity again when creating each player. Each world owns its round clock, lift, scores, pending radio, unique match ID and event sequence. Each pawn shares a four-action burst budget across E and F, replenished at eight actions per second. This limits server work after RPC receipt. It does not bound transport queues or connection bandwidth. Clients receive the emitter index, match ID and a serial over the arena channel and synthesize PCM locally. Each listener rejects repeated and older serials.
 
-Use an approved UE 5.7 **source build**, its Win64 C++ toolchain and SDK, and matching game source. [Epic dedicated server setup](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine?application_version=5.7)
+Use an approved UE 5.9 **source build**, its Win64 C++ toolchain and SDK, and matching game source. [Epic dedicated server setup](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine?application_version=5.9)
 
 From the repository root in PowerShell, supply the source build path and a fresh log directory. The build script runs editor material generation, builds the Development Server and Client targets and cooks Entry for each platform. Use the actual project binaries from Binaries/Win64 so the probe owns the processes it starts.
 
 ```powershell
-.\Tools\BuildDuels.ps1 -EngineRoot "D:\UE57-source"
+.\Tools\BuildDuels.ps1 -EngineRoot "D:\UE59-source"
 python Tests/duel_processes.py --server Binaries/Win64/StealTheNoiseServer.exe --client Binaries/Win64/StealTheNoiseClient.exe --matches 2 --logs Saved/Duels/first
 python Tests/duel_processes.py --validate-only --matches 2 --logs Saved/Duels/first
 ```

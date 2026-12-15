@@ -20,3 +20,5 @@ with tempfile.TemporaryDirectory(prefix="noise-rules-") as directory:
 subprocess.run([sys.executable, str(source.with_name("hotel_route.py"))], check=True)
 
 subprocess.run([sys.executable, str(source.with_name("test_duel_logs.py"))], check=True)
+
+subprocess.run([sys.executable, str(source.with_name("ue59.py"))], check=True)
