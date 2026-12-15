@@ -1,18 +1,22 @@
-# Steal the Noise: elevator bluff
+# Steal the Noise
+A multiplayer horror game about taking sounds out of the world and planting them elsewhere to mislead a rival. This branch is the second **Unreal graybox**, not a compiled download or a final photoreal level.
 
-An Unreal Engine 5.7 C++ prototype for one multiplayer interaction: steal an elevator chime, plant it at another door, and use the diversion to get the keycard out. This is a graybox, not a release or a playable download. The first technical test uses two stations on one floor to isolate the audio mechanic; it does not simulate a moving elevator yet. Configure Git LFS before committing binary Unreal assets.
+## What is in source
+Two connected hotel floors, a service stair, a lift call/ride interaction (instant travel placeholder), an identical original and planted chime, a contested keycard, an upstairs extraction, a 90-second round clock, draws, resets and an escape tally. Footsteps and ambience are in the offline palette; they are not hooked into live play yet.
 
-## Try it in Unreal
-1. Install Unreal Engine 5.7 and its C++ build toolchain on an approved machine. Open `StealTheNoise.uproject` and build when prompted.
-2. Open or create an **Empty Level** with no level-specific game mode override. The project game mode spawns the test set and two starts at runtime; no external assets or custom map are needed.
-3. In the editor's Play settings choose **New Editor Window**, **2 players**, **Play As Listen Server**, and **Create Audio Device for Every Player**. Use headphones; if using one headset for both windows, test each listener separately so the outputs do not mask direction. [Epic's PIE guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/testing-multiplayer-in-unreal-engine)
-4. **WASD** to move, **mouse** to look, **E** within reach of a station to use it. Gold is the original elevator, blue the decoy, red the key, and green the exit. The HUD shows the controls, nearby action, and objective state. Grab the key and reach the exit to win; the round resets after five seconds.
+## Open and test on an approved Unreal 5.7 machine
+1. Build the editor target, for example on Windows: `powershell -File Tools/BuildEditor.ps1 -EngineRoot "C:/Program Files/Epic Games/UE_5.7"`. Open `StealTheNoise.uproject`.
+2. Open an **Empty Level** without a level-specific game mode or custom player starts. Use **Default Player Start**. The game mode spawns the test set and starts at runtime.
+3. Choose **New Editor Window**, **2 players**, **Play As Listen Server**, and **Create Audio Device for Every Player** in Play settings. [Epic's multiplayer editor guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/testing-multiplayer-in-unreal-engine). Evaluate one listener at a time if both windows share a headset.
+4. **WASD** moves, **mouse** looks, **E** interacts, and **F** calls or rides the lift. Use the east service stair as the alternate route. Gold is the original cue, blue the decoy, red the keycard and green the upper exit.
 
-## What to verify
-- Both clients hear the original bell at the gold station before capture. A single player captures it; no further original bell should play while it is held.
-- Only the carrier can plant the chime at the blue station. Both listeners should hear the decoy in the right direction, never a simultaneous original chime. A held chime expires after 20 seconds; the original resumes after a six-second post-plant cooldown.
-- Swap roles and test without coaching. Does the second player understand the bluff and have a fair clue? There is no visible elevator activity at the blue station when the decoy plays.
-- Test your two windows contesting the key, then walk it to the exit. Verify that only the holder wins and that both windows see the reset. Test a disconnect during carry; the key returns and a held sound is released.
+## Verification checklist
+- Start both players downstairs. Walk the service stair and confirm it meets the upper deck; check that E does not reach a station on the other floor.
+- Hear the original at the lower station. Capture during its tail and confirm both listeners lose the original. Only the holder can plant the identical cue upstairs. Check that it comes from the decoy location for each listener, with no original duplicate. Check attenuation and the capture/cooldown timers.
+- Call, then ride the lift. Check that the indicator/prompt agrees on both clients, a sound holder can ride without the lower bell giving them away, and a blocked arrival doesn't move the other player.
+- Contest the keycard, escape upstairs and confirm both clients see the winner, score and five-second reset. Let a round reach 90 seconds and verify a draw. Test disconnect while holding each item. Walk players through repeated resets and check spawn placement.
+- Swap roles and try the elevator bluff without coaching. Ask what clue could have given away the fake.
 
-## Checks and limits
-Run `python3 Tests/run_rules.py` with a C++17 compiler available. This runs the engine-independent match rules, not UnrealBuildTool or a network/audio playtest. Unreal compilation and the hands-on checks above are still required. No voice capture, live generation, doppelgängers, online matchmaking, external art or hosting in this slice.
+Run `python3 Tests/run_rules.py` for engine-independent C++17 rules and PCM tests. They do not compile Unreal modules, test spatial audio, or certify a networked build. The editor Entry map is not a packaged-game level.
+
+[Player experience](Docs/PLAYER_EXPERIENCE.md) · [Photoreal art/import handoff](Docs/ART_HANDOFF.md)

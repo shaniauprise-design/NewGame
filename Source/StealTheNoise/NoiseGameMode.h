@@ -20,6 +20,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
     void Interact(APlayerController* Controller);
+    void UseLift(APlayerController* Controller);
+    int32 SecondsLeft() const;
     void Depart(int32 PlayerId);
     static Noise::Station Nearest(const FVector& Position);
     FString Prompt(Noise::Station Station, int32 PlayerId) const;
@@ -27,12 +29,17 @@ public:
 private:
     Noise::Rules State;
     double NextBell = 0.0;
+    Noise::Lift Lift;
+    UPROPERTY(Replicated) double Deadline = 0.0;
+    UPROPERTY(Replicated) bool bTimedOut = false;
+    UPROPERTY(Replicated) uint8 LiftFloor = 0;
     UPROPERTY(Replicated) uint8 CuePhase = 0;
     UPROPERTY(Replicated) int32 CarrierId = -1;
     UPROPERTY(Replicated) int32 KeyId = -1;
     UPROPERTY(Replicated) int32 WinnerId = -1;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> SourceAudio = nullptr;
     void PublishState();
+    void UpdateRound(double Now);
     UFUNCTION(NetMulticast, Reliable) void MulticastChime(bool bDecoy);
     UFUNCTION(NetMulticast, Reliable) void MulticastSilenceSource();
 };
@@ -49,6 +56,8 @@ private:
     void Forward(float Value);
     void Right(float Value);
     void UseStation();
+    void RideLift();
+    UFUNCTION(Server, Reliable) void ServerRideLift();
     UFUNCTION(Server, Reliable) void ServerUseStation();
 };
 
@@ -67,8 +76,5 @@ class ANoiseGameMode : public AGameModeBase
 public:
     ANoiseGameMode();
     virtual void InitGame(const FString& MapName, const FString& Options, FString& Error) override;
-    virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
-private:
-    int32 SpawnIndex = 0;
 };

@@ -1,5 +1,7 @@
 #include "../Source/StealTheNoise/NoiseRules.h"
 #include <cassert>
+#include "../Source/StealTheNoise/SoundPalette.h"
+#include <initializer_list>
 #include <iostream>
 using namespace Noise;
 
@@ -43,5 +45,46 @@ int main()
         r.Depart(2);
         assert(r.Interact(1, Station::Key, 11) == Effect::KeyTaken);
     }
+    {
+        Rules r; r.Start(100);
+        assert(r.Round == 1 && r.Deadline == 190);
+        assert(r.Interact(1, Station::Key, 180) == Effect::KeyTaken);
+        assert(r.Interact(1, Station::Exit, 190) == Effect::RoundTimedOut);
+        assert(!r.CanRing() && r.Winner == Rules::NoPlayer && r.Score(1) == 0);
+        assert(r.Interact(1, Station::Key, 194.99) == Effect::NoChange);
+        assert(r.Advance(195) == Effect::RoundReset && r.Round == 2);
+        assert(r.Interact(1, Station::Key, 196) == Effect::KeyTaken);
+        assert(r.Interact(1, Station::Exit, 197) == Effect::Escaped && r.Score(1) == 1);
+        assert(r.Advance(202) == Effect::RoundReset && r.Score(1) == 1);
+        assert(r.Interact(1, Station::Key, 203) == Effect::KeyTaken);
+        assert(r.Interact(1, Station::Exit, 204) == Effect::Escaped && r.Score(1) == 2);
+        r.Depart(1); assert(r.Score(1) == 0);
+    }
+    {
+        Lift lift;
+        assert(lift.Request(-1,0)==LiftAction::Blocked);
+        assert(lift.Request(1,0)==LiftAction::Call);
+        lift.Complete(1,0);
+        assert(lift.Floor==1 && lift.Request(1,1)==LiftAction::Blocked);
+        assert(lift.Request(1,1.25)==LiftAction::Ride);
+        // A failed engine teleport doesn't call Complete and must not change floor.
+        assert(lift.Floor==1 && lift.Request(1,1.3)==LiftAction::Ride);
+        lift.Complete(1,1.3);
+        assert(lift.Floor==0 && lift.Request(0,1.31)==LiftAction::Blocked);
+    }
+    for (auto cue : {NoiseAudio::Cue::Chime, NoiseAudio::Cue::Footstep, NoiseAudio::Cue::Ambience})
+    {
+        const int n=NoiseAudio::Samples(cue);
+        assert(NoiseAudio::Sample(cue,0)==0 && NoiseAudio::Sample(cue,n-1)==0);
+        std::int64_t energy=0;
+        for (int i=0;i<n;++i)
+        {
+            const auto pcm=NoiseAudio::Sample(cue,i);
+            assert(pcm==NoiseAudio::Sample(cue,i)); assert(pcm>-30000 && pcm<30000);
+            energy+=std::int64_t(pcm)*pcm;
+        }
+        assert(energy>0);
+    }
+    std::cout << "PASS: round deadline and draws, persistent scores, lift call/ride, deterministic audio PCM\n";
     std::cout << "PASS: capture/plant ownership, mute and cooldown, expiry, disconnect, contested key, escape, reset\n";
 }
