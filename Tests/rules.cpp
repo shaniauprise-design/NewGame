@@ -92,6 +92,33 @@ int main()
         assert(r.Interact(7, Station::Exit, 11, lift.Floor) == Effect::Escaped);
         assert(r.Advance(16) == Effect::RoundReset && r.Score(7) == 1 && r.CanRing());
     }
+    {
+        Rules duel;
+        duel.Start(0);
+        assert(duel.Interact(7, Station::Key, 1) == Effect::KeyTaken);
+        assert(duel.Interact(7, Station::Source, 2) == Effect::Captured);
+        assert(duel.Interact(8, Station::Lounge, 3) == Effect::NoChange);
+        assert(duel.Interact(7, Station::Lounge, 4) == Effect::Armed);
+        assert(duel.Interact(7, Station::Decoy, 5) == Effect::NoChange);
+        assert(duel.Advance(7.999) == Effect::NoChange && !duel.CanRing());
+        assert(duel.Advance(8) == Effect::LoungePlayed);
+        assert(duel.Advance(8) == Effect::NoChange && !duel.CanRing());
+        assert(duel.Advance(14) == Effect::SourceReady && duel.CanRing());
+        assert(duel.Interact(7, Station::Exit, 15) == Effect::Escaped);
+        assert(duel.Advance(20) == Effect::RoundReset && duel.Score(7) == 1);
+        assert(duel.Interact(8, Station::Source, 100) == Effect::Captured);
+        assert(duel.Interact(8, Station::Lounge, 108) == Effect::Armed);
+        assert(duel.Advance(110) == Effect::RoundTimedOut && duel.PlayAt == 0);
+        assert(duel.Advance(115) == Effect::RoundReset);
+        assert(duel.Interact(8, Station::Source, 116) == Effect::Captured);
+        assert(duel.Interact(8, Station::Lounge, 117) == Effect::Armed);
+        assert(duel.Interact(7, Station::Key, 118) == Effect::KeyTaken);
+        assert(duel.Interact(7, Station::Exit, 119) == Effect::Escaped && duel.PlayAt == 0);
+        assert(duel.Advance(121) == Effect::NoChange);
+        assert(duel.Advance(124) == Effect::RoundReset);
+        assert(duel.Interact(8, Station::Source, 125) == Effect::Captured);
+        assert(duel.Interact(8, Station::Lounge, 145) == Effect::NoChange);
+    }
     for (auto cue : {NoiseAudio::Cue::Chime, NoiseAudio::Cue::Footstep, NoiseAudio::Cue::Ambience})
     {
         const int n=NoiseAudio::Samples(cue);

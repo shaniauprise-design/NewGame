@@ -13,5 +13,10 @@ with tempfile.TemporaryDirectory(prefix="noise-rules-") as directory:
     subprocess.run([*compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
                     str(source), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
+    subprocess.run([*compiler, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                    str(source.with_name("load.cpp")), "-o", str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)
 
 subprocess.run([sys.executable, str(source.with_name("hotel_route.py"))], check=True)
+
+subprocess.run([sys.executable, str(source.with_name("test_duel_logs.py"))], check=True)

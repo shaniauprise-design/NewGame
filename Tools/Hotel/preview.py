@@ -54,6 +54,8 @@ def box(name,pos,size):
     obj.modifiers.new('Normals','WEIGHTED_NORMAL')
 layout=(Path(__file__).resolve().parents[2]/'Source/StealTheNoise/HotelLayout.h').read_text()
 for n,p,s in re.findall(r'\{TEXT\("([^"]+)"\), FVector\(([^)]+)\), FVector\(([^)]+)\)',layout):
+    if n in ('Banquette','RadioCabinet'):
+        continue
     box('Pietra' if 'Slab' in n else 'Limestone',[float(v) for v in p.split(',')],[float(v) for v in s.split(',')])
 for mat,pos,size in parts:
     if pos[2]>310:
@@ -69,9 +71,10 @@ for pos,lum,k,r in lamps:
     light.color=(1,.76 if k>3000 else .68,.50 if k>3000 else .38)
     light.shadow_soft_size=.09
 
-bpy.ops.object.camera_add(location=(-6.25,.63,5.20))
+lounge='--lounge' in sys.argv
+bpy.ops.object.camera_add(location=(-3.72,-2.43,5.28) if lounge else (-6.25,.63,5.20))
 camera=bpy.context.object
-camera.rotation_euler=(Vector((-3.15,4.55,4.98))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.rotation_euler=(Vector((-6.98,-6.61,4.96) if lounge else (-3.15,4.55,4.98))-camera.location).to_track_quat('-Z','Y').to_euler()
 camera.data.lens=25
 scene.camera=camera
 scene.render.resolution_x=960

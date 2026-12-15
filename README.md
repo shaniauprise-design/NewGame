@@ -1,6 +1,12 @@
 # Steal the Noise
 A multiplayer horror game about taking sounds out of the world and planting them elsewhere to mislead a rival. This production branch dresses the playable two-floor elevator bluff route in the Night Service hotel. The match still runs for 90 seconds.
 
+## The listening room
+
+Take the keycard, steal the lower chime and ride upstairs. Plant immediately at the lift or follow the south passage around the slatted screen to the radio. Press **E** there and leave by either aisle. Four seconds later the stolen chime plays at the radio. Reach the service exit with the card before time runs out.
+
+[Room render, build commands, server sizing and test evidence](Docs/LISTENING_ROOM.md)
+
 ## What is in source
 A bronze and stone elevator bank, walnut guest-room bays, a concierge desk lamp, a carpet runner with woven borders, an upstairs service exit, two connected hotel floors, a service stair, a lift call/ride interaction (instant travel placeholder), an identical original and planted chime, a contested keycard, an upstairs extraction, a 90-second round clock, draws, resets and an escape tally. Footsteps and ambience are in the offline palette; they are not hooked into live play yet.
 

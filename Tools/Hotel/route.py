@@ -1,5 +1,4 @@
 """Night Service joinery schedule. All dimensions and centers are Unreal centimeters."""
-import json
 from pathlib import Path
 
 # Linear RGB reflectance, roughness, metallic, surface pattern.
@@ -99,6 +98,56 @@ lamps.append(((-318,-372,130),240,2850,360))
 box("Plaster",945,0,670,510,1596,3)
 box("DarkOak",520,565,418,19,7,116)
 box("Enamel",520,722,510,54,3,15)
+
+def listening_room():
+    # Twin passages around a full-height acoustic screen. Open sightlines at both ends.
+    for side in (-1, 1):
+        for i in range(19):
+            x=-844+20*i
+            box("DarkOak",x,-275+side*10,507,15,4,284)
+            box("Bronze",x+8,-275+side*12,507,1,2,284)
+    box("Carpet",-646,-510,360.5,886,446,.8)
+    for y in (-716,-303):
+        for inset in (0,7):
+            box("WoolBorder",-646,y+(inset if y<-500 else -inset),361,843,2,.2)
+    # Full-height back bar with a central valve radio and illuminated brass dial.
+    for i in range(7):
+        x=-950+i*100
+        box("Walnut",x,-752,512,98,12,295)
+        box("Bronze",x+49,-745,510,1,3,292)
+    box("DarkOak",-650,-693,408,270,90,96)
+    box("Pietra",-650,-691,457,276,95,3)
+    for i in range(6):
+        x=-762+45*i
+        box("Walnut",x,-646,409,43,3,80)
+        box("Bronze",x,-643,431,19,3,1.5)
+    box("DarkOak",-650,-675,485,104,55,53)
+    box("Bronze",-650,-646,485,98,4,46)
+    box("Enamel",-650,-643,485,94,3,43)
+    for dx in (-32,32):
+        for i in range(9):
+            box("Bronze",-650+dx,-640,468+i*4,23,2,1.2)
+    box("Linen",-650,-640,495,32,2,5)
+    for dx in (-11,11):
+        box("Bronze",-650+dx,-638,474,6,5,6)
+    # Deep-green upholstered window seat with piping and a recessed toe kick.
+    for i in range(4):
+        y=-667+i*84
+        box("DarkOak",-1082,y,380,126,82,35)
+        box("Enamel",-1076,y,404,118,83,18)
+        box("Enamel",-1125,y,441,23,83,72)
+        box("Bronze",-1016,y,408,1,82,1)
+    for x in (-910,-390):
+        box("Bronze",x,-724,537,14,43,4)
+        box("Linen",x,-697,540,23,20,38)
+        for z in (520,560):
+            box("Bronze",x,-697,z,25,22,2)
+        lamps.append(((x,-672,540),410,2650,370))
+    box("Bronze",-650,-697,658,128,38,5)
+    box("Linen",-650,-697,654,117,31,3)
+    lamps.append(((-650,-663,640),345,3050,320))
+
+listening_room()
 
 def vec(v):
     return "FVector("+", ".join(str(n) for n in v)+")"

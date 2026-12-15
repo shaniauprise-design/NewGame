@@ -36,6 +36,26 @@ route=[(-390,180),(-390,-160),(520,-160),(520,485)]
 for (x,y),(tx,ty) in zip(route,route[1:]):
     for i in range(101):
         clear((x+(tx-x)*i/100,y+(ty-y)*i/100,360))
+# From either start to the desk, around the lower screen to the lift.
+def walk(points,z):
+    for (x,y),(tx,ty) in zip(points,points[1:]):
+        for i in range(101):
+            clear((x+(tx-x)*i/100,y+(ty-y)*i/100,z))
+
+for x,y,z in vectors('Starts'):
+    walk([(x,y),(-270,-180),(-270,-275),(-270,-180),(-850,-180),(-850,180)],0)
+# Two distinct returns around the acoustic screen from a position in reach of the radio.
+walk([(-390,180),(-390,-487),(-650,-487),(-929,-487),(-929,-160),(-390,-160)],360)
+walk([(-650,-487),(-390,-487),(-390,-160),(520,-160),(520,485)],360)
+for stand,station in zip([(-850,180,96),(-390,180,456),(-270,-275,96),(520,485,456),(-650,-487,456)],vectors('Stations'),strict=True):
+    assert sum((a-b)**2 for a,b in zip(stand,station))<240**2
+    for step in range(101):
+        eye=(stand[0],stand[1],stand[2]+54)
+        point=[a+(b-a)*step/100 for a,b in zip(eye,station)]
+        for name,center,size in structure:
+            assert not all(abs(a-b)<=w/2 for a,b,w in zip(point,center,size)), (name,point)
+assert len(parts)<=520 and len(FINISH)<=12 and len(lamps)<=22
+assert all(0<radius<=580 and 2500<=kelvin<=3500 for _,_,kelvin,radius in lamps)
 # Every interaction point has a nearby fixture on its own floor.
 for x,y,z in vectors('Stations'):
     assert any(abs(p[2]-z)<190 and sum((a-b)**2 for a,b in zip((x,y,z),p))<r*r

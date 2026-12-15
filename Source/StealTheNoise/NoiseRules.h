@@ -3,8 +3,8 @@
 namespace Noise
 {
 enum class Cue : unsigned char { Ready, Held, Cooldown };
-enum class Station : unsigned char { Source, Decoy, Key, Exit, None };
-enum class Effect : unsigned char { NoChange, Captured, Planted, KeyTaken, Escaped, RoundReset, SourceReady, RoundTimedOut };
+enum class Station : unsigned char { Source, Decoy, Key, Exit, Lounge, None };
+enum class Effect : unsigned char { NoChange, Captured, Planted, Armed, LoungePlayed, KeyTaken, Escaped, RoundReset, SourceReady, RoundTimedOut };
 enum class LiftAction { Blocked, Call, Ride };
 struct Lift
 {
@@ -24,9 +24,43 @@ struct Lift
         AvailableAt = now + Cooldown;
     }
 };
+// Shared by E and F for one possessed pawn. Only server world time feeds this gate.
+struct InputBudget
+{
+    static constexpr double Capacity = 4.0;
+    static constexpr double PerSecond = 8.0;
+    double Tokens = Capacity;
+    double Last = 0.0;
+    bool Allow(double now)
+    {
+        if (now < Last) return false;
+        Tokens += (now - Last) * PerSecond;
+        Last = now;
+        if (Tokens > Capacity) Tokens = Capacity;
+        if (Tokens < 1.0) return false;
+        Tokens -= 1.0;
+        return true;
+    }
+};
+
+// A listener belongs to one arena instance. Events are ordered on that actor's channel.
+struct Listener
+{
+    unsigned LastEvent = 0;
+    bool Accept(unsigned serial, Station at)
+    {
+        if (at != Station::Source && at != Station::Decoy && at != Station::Lounge) return false;
+        if (serial <= LastEvent) return false;
+        LastEvent = serial;
+        return true;
+    }
+};
+
 struct Rules
 {
     static constexpr int NoPlayer = -1;
+    static constexpr double DelaySeconds = 4.0;
+    double PlayAt = 0.0;
     static constexpr double HoldSeconds = 20.0;
     static constexpr double CooldownSeconds = 6.0;
     static constexpr double ResetSeconds = 5.0;
@@ -45,7 +79,7 @@ struct Rules
     bool CanRing() const { return Phase == Cue::Ready && !RoundOver(); }
     int Score(int id) const { auto i = Wins.find(id); return i == Wins.end() ? 0 : i->second; }
     void Start(double now) {
-        Phase = Cue::Ready; Carrier = KeyOwner = Winner = NoPlayer; CueUntil = ResetAt = 0;
+        Phase = Cue::Ready; Carrier = KeyOwner = Winner = NoPlayer; PlayAt = CueUntil = ResetAt = 0;
         TimedOut = false; Deadline = now + RoundSeconds; ++Round;
     }
     Effect Advance(double now)
@@ -57,11 +91,16 @@ struct Rules
         }
         if (now >= Deadline) {
             TimedOut = true; ResetAt = now + ResetSeconds; Phase = Cue::Ready;
-            Carrier = KeyOwner = NoPlayer; CueUntil = 0; return Effect::RoundTimedOut;
+            Carrier = KeyOwner = NoPlayer; PlayAt = CueUntil = 0; return Effect::RoundTimedOut;
+        }
+        if (PlayAt > 0 && now >= PlayAt && now < CueUntil)
+        {
+            PlayAt = 0;
+            return Effect::LoungePlayed;
         }
         if (Phase != Cue::Ready && now >= CueUntil)
         {
-            Phase = Cue::Ready; Carrier = NoPlayer; CueUntil = 0.0; return Effect::SourceReady;
+            Phase = Cue::Ready; Carrier = NoPlayer; PlayAt = CueUntil = 0.0; return Effect::SourceReady;
         }
         return Effect::NoChange;
     }
@@ -76,11 +115,19 @@ struct Rules
     {
         if (id < 0) return Effect::NoChange;
         auto clock = Advance(now);
-        if (clock == Effect::RoundTimedOut || clock == Effect::RoundReset) return clock;
+        if (clock == Effect::RoundTimedOut || clock == Effect::RoundReset || clock == Effect::LoungePlayed) return clock;
         if (RoundOver()) return Effect::NoChange;
         if (where == Station::Source && liftFloor == 0 && Phase == Cue::Ready)
         {
             Phase = Cue::Held; Carrier = id; CueUntil = now + HoldSeconds; return Effect::Captured;
+        }
+        if (where == Station::Lounge && Phase == Cue::Held && Carrier == id)
+        {
+            Carrier = NoPlayer;
+            Phase = Cue::Cooldown;
+            PlayAt = now + DelaySeconds;
+            CueUntil = PlayAt + CooldownSeconds;
+            return Effect::Armed;
         }
         if (where == Station::Decoy && Phase == Cue::Held && Carrier == id)
         {
@@ -92,7 +139,7 @@ struct Rules
         }
         if (where == Station::Exit && KeyOwner == id)
         {
-            Winner = id; ++Wins[id]; ResetAt = now + ResetSeconds; return Effect::Escaped;
+            PlayAt = 0; Winner = id; ++Wins[id]; ResetAt = now + ResetSeconds; return Effect::Escaped;
         }
         return Effect::NoChange;
     }

@@ -28,6 +28,10 @@ public:
     FString Status(int32 PlayerId) const;
 private:
     Noise::Rules State;
+    Noise::Listener LocalListener;
+    FGuid MatchId;
+    uint32 NextEvent = 0;
+    void EmitChime(Noise::Station At);
     double NextBell = 0.0;
     Noise::Lift Lift;
     UPROPERTY(Replicated) double Deadline = 0.0;
@@ -41,7 +45,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> DecoyAudio = nullptr;
     void PublishState();
     bool UpdateRound(double Now);
-    UFUNCTION(NetMulticast, Reliable) void MulticastChime(bool bDecoy);
+    UFUNCTION(NetMulticast, Reliable) void MulticastChime(uint8 PositionIndex, uint32 Serial, FGuid Origin);
     UFUNCTION(NetMulticast, Reliable) void MulticastSilence(bool bEndRound);
 };
 
@@ -54,6 +58,15 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
 private:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+    Noise::InputBudget InputBudget;
+    bool AcceptAction();
+#if !UE_BUILD_SHIPPING
+    FTimerHandle ProbeTimer;
+    int32 ProbeCount = 0;
+    int32 Requests = 0;
+    int32 Accepted = 0;
+    void RunProbe();
+#endif
     void Forward(float Value);
     void Right(float Value);
     void UseStation();
@@ -77,5 +90,7 @@ class ANoiseGameMode : public AGameModeBase
 public:
     ANoiseGameMode();
     virtual void InitGame(const FString& MapName, const FString& Options, FString& Error) override;
+    virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+    virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal) override;
     virtual void Logout(AController* Exiting) override;
 };
