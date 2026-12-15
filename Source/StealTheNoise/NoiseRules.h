@@ -72,13 +72,13 @@ struct Rules
         if (KeyOwner == id) KeyOwner = NoPlayer;
         Wins.erase(id);
     }
-    Effect Interact(int id, Station where, double now)
+    Effect Interact(int id, Station where, double now, int liftFloor = 0)
     {
         if (id < 0) return Effect::NoChange;
         auto clock = Advance(now);
         if (clock == Effect::RoundTimedOut || clock == Effect::RoundReset) return clock;
         if (RoundOver()) return Effect::NoChange;
-        if (where == Station::Source && Phase == Cue::Ready)
+        if (where == Station::Source && liftFloor == 0 && Phase == Cue::Ready)
         {
             Phase = Cue::Held; Carrier = id; CueUntil = now + HoldSeconds; return Effect::Captured;
         }

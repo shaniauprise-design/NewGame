@@ -72,6 +72,26 @@ int main()
         lift.Complete(1,1.3);
         assert(lift.Floor==0 && lift.Request(0,1.31)==LiftAction::Blocked);
     }
+    {
+        Rules r;
+        Lift lift;
+        r.Start(0);
+        lift.Complete(1, 1); // Rival calls from upstairs.
+        assert(r.Interact(7, Station::Source, 2, lift.Floor) == Effect::NoChange);
+        lift.Complete(0, 3);
+        assert(r.Interact(7, Station::Source, 3, lift.Floor) == Effect::Captured);
+        assert(lift.Request(0, 4.25) == LiftAction::Ride);
+        lift.Complete(0, 4.25);
+        assert(!r.CanRing() && lift.Floor == 1);
+        assert(r.Interact(8, Station::Decoy, 5, lift.Floor) == Effect::NoChange);
+        assert(r.Interact(7, Station::Decoy, 6, lift.Floor) == Effect::Planted);
+        lift.Complete(1, 7);
+        assert(r.Interact(7, Station::Key, 8, lift.Floor) == Effect::KeyTaken);
+        assert(r.Interact(8, Station::Key, 8, lift.Floor) == Effect::NoChange);
+        lift.Complete(0, 10);
+        assert(r.Interact(7, Station::Exit, 11, lift.Floor) == Effect::Escaped);
+        assert(r.Advance(16) == Effect::RoundReset && r.Score(7) == 1 && r.CanRing());
+    }
     for (auto cue : {NoiseAudio::Cue::Chime, NoiseAudio::Cue::Footstep, NoiseAudio::Cue::Ambience})
     {
         const int n=NoiseAudio::Samples(cue);

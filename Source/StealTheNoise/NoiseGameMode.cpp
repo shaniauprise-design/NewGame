@@ -59,6 +59,7 @@ ANoiseArena::ANoiseArena()
         Mesh->SetRelativeLocation(Pos);
         Mesh->SetRelativeScale3D(Scale);
         Mesh->SetCollisionProfileName(bCollides ? TEXT("BlockAll") : TEXT("NoCollision"));
+        return Mesh;
     };
     for (const auto& Module : NoiseHotel::Modules) Box(Module.Name, Module.Center, Module.SizeCm / 100.0, true);
     for (int32 Step = 0; Step < NoiseHotel::StepCount; ++Step)
@@ -70,7 +71,18 @@ ANoiseArena::ANoiseArena()
     }
     for (int32 I = 0; I < UE_ARRAY_COUNT(Points); ++I)
     {
-        Box(*FString::Printf(TEXT("Marker%d"), I), Points[I] - FVector(0, 0, 75), FVector(.8,.8,.8), false);
+        auto* Marker = Box(*FString::Printf(TEXT("Marker%d"), I), Points[I] - FVector(0, 0, 75), FVector(.8,.8,.8), false);
+        const TCHAR* PropPath = I < 2 ? TEXT("/Game/Hotel/Props/SM_Hotel_CallPanel_01.SM_Hotel_CallPanel_01")
+            : I == 2 ? TEXT("/Game/Hotel/Props/SM_Hotel_Keycard_01.SM_Hotel_Keycard_01") : nullptr;
+        if (PropPath)
+        {
+            if (auto* Prop = LoadObject<UStaticMesh>(nullptr, PropPath, nullptr, LOAD_NoWarn))
+            {
+                Marker->SetStaticMesh(Prop);
+                Marker->SetRelativeScale3D(FVector::OneVector);
+                Marker->SetRelativeLocation(Points[I]);
+            }
+        }
         auto* Sign = CreateDefaultSubobject<UTextRenderComponent>(FName(*FString::Printf(TEXT("Sign%d"), I)));
         Sign->SetupAttachment(GetRootComponent());
         Sign->SetRelativeLocation(Points[I] + FVector(0, 0, 28));
@@ -108,11 +120,11 @@ void ANoiseArena::Tick(float DeltaSeconds)
     if (State.CanRing() && LiftFloor == 0 && Now >= NextBell) { NextBell = Now + OriginalInterval; MulticastChime(false); }
 }
 
-void ANoiseArena::UpdateRound(double Now)
+bool ANoiseArena::UpdateRound(double Now)
 {
     const auto Transition = State.Advance(Now);
-    if (Transition == Noise::Effect::NoChange) return;
-    if (Transition == Noise::Effect::RoundTimedOut) MulticastSilenceSource();
+    if (Transition == Noise::Effect::NoChange) return false;
+    if (Transition == Noise::Effect::RoundTimedOut) MulticastSilence(true);
     if (Transition == Noise::Effect::RoundReset)
     {
         Lift = Noise::Lift{}; LiftFloor = 0;
@@ -124,22 +136,30 @@ void ANoiseArena::UpdateRound(double Now)
             {
                 const FRotator Facing(0,90,0);
                 if (PC->GetPawn()->TeleportTo(NoiseHotel::Starts[Index++ % UE_ARRAY_COUNT(NoiseHotel::Starts)], Facing))
+                {
                     PC->SetControlRotation(Facing);
+                    PC->ClientSetRotation(Facing, false);
+                }
             }
         }
     }
     NextBell = Now + 2.0; PublishState(); ForceNetUpdate();
+    return Transition == Noise::Effect::RoundReset;
 }
 
-Noise::Station ANoiseArena::Nearest(const FVector& Position)
+Noise::Station ANoiseArena::Nearest(const APawn* Pawn) const
 {
+    if (!Pawn) return Noise::Station::None;
+    const FVector Position = Pawn->GetActorLocation();
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(Pawn);
     Noise::Station Result = Noise::Station::None;
     double Best = Reach * Reach;
     for (int32 I = 0; I < UE_ARRAY_COUNT(Points); ++I)
     {
         if (FMath::Abs(Position.Z - Points[I].Z) > 140.0) continue;
         const double Distance = FVector::DistSquared(Position, Points[I]);
-        if (Distance < Best) { Best = Distance; Result = static_cast<Noise::Station>(I); }
+        if (Distance < Best && !GetWorld()->LineTraceTestByChannel(Pawn->GetPawnViewLocation(), Points[I], ECC_Visibility, Query)) { Best = Distance; Result = static_cast<Noise::Station>(I); }
     }
     return Result;
 }
@@ -148,23 +168,23 @@ void ANoiseArena::Interact(APlayerController* Controller)
 {
     if (!HasAuthority() || !Controller || !Controller->GetPawn()) return;
     const double Now = GetWorld()->GetTimeSeconds();
-    UpdateRound(Now);
-    const auto Where = Nearest(Controller->GetPawn()->GetActorLocation());
+    if (UpdateRound(Now)) return;
+    const auto Where = Nearest(Controller->GetPawn());
     const int32 Id = PlayerId(Controller);
-    const auto Effect = State.Interact(Id, Where, Now);
+    const auto Effect = State.Interact(Id, Where, Now, Lift.Floor);
     if (Effect == Noise::Effect::Escaped)
         if (auto* PS = Controller->GetPlayerState<APlayerState>()) PS->SetScore(static_cast<float>(State.Score(Id)));
     PublishState();
-    if (Effect == Noise::Effect::Captured || Effect == Noise::Effect::Escaped) MulticastSilenceSource();
+    if (Effect == Noise::Effect::Captured || Effect == Noise::Effect::Escaped)
+        MulticastSilence(Effect == Noise::Effect::Escaped);
     if (Effect == Noise::Effect::Planted) MulticastChime(true);
 }
 void ANoiseArena::UseLift(APlayerController* Controller)
 {
     if (!HasAuthority() || !Controller || !Controller->GetPawn()) return;
     const double Now = GetWorld()->GetTimeSeconds();
-    UpdateRound(Now);
-    if (State.RoundOver()) return;
-    const auto Near = Nearest(Controller->GetPawn()->GetActorLocation());
+    if (UpdateRound(Now) || State.RoundOver()) return;
+    const auto Near = Nearest(Controller->GetPawn());
     if (Near != Noise::Station::Source && Near != Noise::Station::Decoy) return;
     const uint8 From = Near == Noise::Station::Source ? 0 : 1;
     const auto Move = Lift.Request(From, Now);
@@ -174,6 +194,7 @@ void ANoiseArena::UseLift(APlayerController* Controller)
         const uint8 To = 1 - From;
         if (!Controller->GetPawn()->TeleportTo(NoiseHotel::LiftArrivals[To], FRotator(0,-90,0))) return;
         Controller->SetControlRotation(FRotator(0,-90,0));
+        Controller->ClientSetRotation(FRotator(0,-90,0), false);
     }
     Lift.Complete(From, Now);
     LiftFloor = static_cast<uint8>(Lift.Floor);
@@ -208,10 +229,15 @@ void ANoiseArena::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) con
     DOREPLIFETIME(ANoiseArena, Deadline); DOREPLIFETIME(ANoiseArena, bTimedOut); DOREPLIFETIME(ANoiseArena, LiftFloor);
 }
 
-void ANoiseArena::MulticastSilenceSource_Implementation()
+void ANoiseArena::MulticastSilence_Implementation(bool bEndRound)
 {
     if (IsValid(SourceAudio)) SourceAudio->DestroyComponent();
     SourceAudio = nullptr;
+    if (bEndRound)
+    {
+        if (IsValid(DecoyAudio)) DecoyAudio->DestroyComponent();
+        DecoyAudio = nullptr;
+    }
 }
 void ANoiseArena::MulticastChime_Implementation(bool bDecoy)
 {
@@ -227,6 +253,7 @@ void ANoiseArena::MulticastChime_Implementation(bool bDecoy)
     for (int32 I = 0; I < Samples; ++I) PCM[I] = NoiseAudio::Sample(NoiseAudio::Cue::Chime, I);
     Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()), Samples * sizeof(int16));
     Audio->bAutoActivate = false;
+    Audio->bAllowSpatialization = true;
     Audio->bOverrideAttenuation = true;
     Audio->AttenuationOverrides.bSpatialize = true;
     Audio->AttenuationOverrides.bAttenuate = true;
@@ -236,7 +263,8 @@ void ANoiseArena::MulticastChime_Implementation(bool bDecoy)
     Audio->RegisterComponent();
     Audio->SetWorldLocation(Points[bDecoy ? 1 : 0]);
     Audio->Play();
-    if (!bDecoy) SourceAudio = Audio;
+    if (bDecoy) DecoyAudio = Audio;
+    else SourceAudio = Audio;
     FTimerHandle Cleanup;
     GetWorldTimerManager().SetTimer(Cleanup, FTimerDelegate::CreateWeakLambda(Audio, [Audio]() { Audio->DestroyComponent(); }), 1.1f, false);
 }
@@ -246,7 +274,7 @@ FString ANoiseArena::Prompt(Noise::Station Station, int32 Id) const
     if (bTimedOut || WinnerId >= 0 || Id < 0) return FString();
     switch (Station)
     {
-        case Noise::Station::Source: return FString(CuePhase == 0 ? TEXT("[E] Capture chime") : TEXT("Original chime unavailable")) + (LiftFloor == 0 ? TEXT("   [F] Ride up") : TEXT("   [F] Call lift"));
+        case Noise::Station::Source: return FString(CuePhase == 0 && LiftFloor == 0 ? TEXT("[E] Capture chime") : TEXT("Original chime unavailable")) + (LiftFloor == 0 ? TEXT("   [F] Ride up") : TEXT("   [F] Call lift"));
         case Noise::Station::Decoy: return FString(CarrierId == Id ? TEXT("[E] Plant chime") : TEXT("Decoy location")) + (LiftFloor == 1 ? TEXT("   [F] Ride down") : TEXT("   [F] Call lift"));
         case Noise::Station::Key: return KeyId < 0 ? TEXT("[E] Take keycard") : TEXT("Keycard already taken");
         case Noise::Station::Exit: return KeyId == Id ? TEXT("[E] Escape") : TEXT("Keycard required");
@@ -285,8 +313,8 @@ void ANoiseCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Super::SetupPlayerInputComponent(Input);
     Input->BindAxis(TEXT("MoveForward"), this, &ANoiseCharacter::Forward);
     Input->BindAxis(TEXT("MoveRight"), this, &ANoiseCharacter::Right);
-    Input->BindAxis(TEXT("Turn"), this, &APawn::AddControllerYawInput);
-    Input->BindAxis(TEXT("LookUp"), this, &APawn::AddControllerPitchInput);
+    Input->BindAxis(TEXT("Turn"), static_cast<APawn*>(this), &APawn::AddControllerYawInput);
+    Input->BindAxis(TEXT("LookUp"), static_cast<APawn*>(this), &APawn::AddControllerPitchInput);
     Input->BindAction(TEXT("Interact"), IE_Pressed, this, &ANoiseCharacter::UseStation);
     Input->BindAction(TEXT("UseLift"), IE_Pressed, this, &ANoiseCharacter::RideLift);
 }
@@ -314,7 +342,7 @@ void ANoiseHUD::DrawHUD()
     DrawText(FString::Printf(TEXT("STEAL THE NOISE   |   %ds   |   Escapes %d   |   WASD / mouse / E / F"),
         Arena->SecondsLeft(), PS ? FMath::RoundToInt(PS->GetScore()) : 0), FLinearColor::White, 25.f, 24.f);
     DrawText(Arena->Status(Id), FLinearColor::White, 25.f, 50.f);
-    const FString Action = Arena->Prompt(ANoiseArena::Nearest(PC->GetPawn()->GetActorLocation()), Id);
+    const FString Action = Arena->Prompt(Arena->Nearest(PC->GetPawn()), Id);
     if (!Action.IsEmpty()) DrawText(Action, FLinearColor(1.f,.75f,.2f), 25.f, 78.f);
     DrawRect(FLinearColor::White, Canvas->ClipX * .5f - 2.f, Canvas->ClipY * .5f - 2.f, 4.f, 4.f);
 }

@@ -23,7 +23,7 @@ public:
     void UseLift(APlayerController* Controller);
     int32 SecondsLeft() const;
     void Depart(int32 PlayerId);
-    static Noise::Station Nearest(const FVector& Position);
+    Noise::Station Nearest(const APawn* Pawn) const;
     FString Prompt(Noise::Station Station, int32 PlayerId) const;
     FString Status(int32 PlayerId) const;
 private:
@@ -38,10 +38,11 @@ private:
     UPROPERTY(Replicated) int32 KeyId = -1;
     UPROPERTY(Replicated) int32 WinnerId = -1;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> SourceAudio = nullptr;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> DecoyAudio = nullptr;
     void PublishState();
-    void UpdateRound(double Now);
+    bool UpdateRound(double Now);
     UFUNCTION(NetMulticast, Reliable) void MulticastChime(bool bDecoy);
-    UFUNCTION(NetMulticast, Reliable) void MulticastSilenceSource();
+    UFUNCTION(NetMulticast, Reliable) void MulticastSilence(bool bEndRound);
 };
 
 UCLASS()
