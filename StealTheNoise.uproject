@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.7",
+  "Category": "Games",
+  "Description": "Two-player elevator bluff prototype",
+  "Modules": [
+    {
+      "Name": "StealTheNoise",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
