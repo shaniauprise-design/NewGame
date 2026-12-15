@@ -3,6 +3,7 @@ import os
 import shlex
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 
 source = Path(__file__).resolve().with_name("rules.cpp")
@@ -12,3 +13,5 @@ with tempfile.TemporaryDirectory(prefix="noise-rules-") as directory:
     subprocess.run([*compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
                     str(source), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
+
+subprocess.run([sys.executable, str(source.with_name("hotel_route.py"))], check=True)

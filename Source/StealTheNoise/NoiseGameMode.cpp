@@ -1,5 +1,8 @@
 #include "NoiseGameMode.h"
 #include "HotelLayout.h"
+#include "HotelFinish.generated.inl"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "SoundPalette.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerStart.h"
@@ -29,7 +32,7 @@ namespace
     constexpr double Reach = 240.0;
     constexpr double OriginalInterval = 7.0;
     const auto& Points = NoiseHotel::Stations;
-    const TCHAR* Labels[] = {TEXT("ORIGINAL"), TEXT("DECOY"), TEXT("KEYCARD"), TEXT("EXIT")};
+    const TCHAR* Labels[] = {TEXT("G   /   LIFT"), TEXT("01   /   LIFT"), TEXT("CONCIERGE"), TEXT("SERVICE EXIT")};
     const FColor Colors[] = {FColor(250,177,50), FColor(80,183,255), FColor(255,84,94), FColor(84,244,157)};
     ANoiseArena* ArenaFor(UWorld* World)
     {
@@ -61,7 +64,42 @@ ANoiseArena::ANoiseArena()
         Mesh->SetCollisionProfileName(bCollides ? TEXT("BlockAll") : TEXT("NoCollision"));
         return Mesh;
     };
-    for (const auto& Module : NoiseHotel::Modules) Box(Module.Name, Module.Center, Module.SizeCm / 100.0, true);
+    TArray<UInstancedStaticMeshComponent*> Finishes;
+    for (const TCHAR* Name : HotelFinish::Names)
+    {
+        auto* Batch = CreateDefaultSubobject<UInstancedStaticMeshComponent>(FName(*FString::Printf(TEXT("Finish_%s"), Name)));
+        Batch->SetupAttachment(GetRootComponent());
+        Batch->SetStaticMesh(Cube.Object);
+        Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Batch->SetCanEverAffectNavigation(false);
+        const FString Path = FString::Printf(TEXT("/Game/Hotel/Finishes/M_NS_%s.M_NS_%s"), Name, Name);
+        if (auto* Material = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn))
+            Batch->SetMaterial(0, Material);
+        Finishes.Add(Batch);
+    }
+    for (const auto& Piece : HotelFinish::Pieces)
+        Finishes[Piece.Finish]->AddInstance(FTransform(FQuat::Identity, Piece.Center, Piece.Size / 100.0));
+    int32 LightIndex = 0;
+    for (const auto& Fixture : HotelFinish::Lights)
+    {
+        auto* Light = CreateDefaultSubobject<UPointLightComponent>(FName(*FString::Printf(TEXT("Practical%d"), LightIndex++)));
+        Light->SetupAttachment(GetRootComponent());
+        Light->SetRelativeLocation(Fixture.Center);
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->IntensityUnits = ELightUnits::Lumens;
+        Light->bUseTemperature = true;
+        Light->Temperature = Fixture.Kelvin;
+        Light->SetIntensity(Fixture.Lumens);
+        Light->SetAttenuationRadius(Fixture.Radius);
+        Light->SetSourceRadius(8.f);
+    }
+    for (const auto& Module : NoiseHotel::Modules)
+    {
+        auto* Structure = Box(Module.Name, Module.Center, Module.SizeCm / 100.0, true);
+        Structure->SetMaterial(0, Finishes[FCString::Strstr(Module.Name,TEXT("Slab")) ? 3 : 2]->GetMaterial(0));
+    }
+    auto* DeskCollision = Box(TEXT("ConciergeCollision"), FVector(-270,-375,46), FVector(1.24,.56,.92), true);
+    DeskCollision->SetVisibility(false);
     for (int32 Step = 0; Step < NoiseHotel::StepCount; ++Step)
     {
         const double Height = (Step + 1) * NoiseHotel::Riser;
@@ -71,16 +109,18 @@ ANoiseArena::ANoiseArena()
     }
     for (int32 I = 0; I < UE_ARRAY_COUNT(Points); ++I)
     {
-        auto* Marker = Box(*FString::Printf(TEXT("Marker%d"), I), Points[I] - FVector(0, 0, 75), FVector(.8,.8,.8), false);
+        auto* Marker = Box(*FString::Printf(TEXT("Marker%d"), I), Points[I] - FVector(0, 0, I == 2 ? 19 : 0), I == 2 ? FVector(.086,.054,.008) : FVector(.16,.06,.29), false);
+        Marker->SetMaterial(0, Finishes[4]->GetMaterial(0));
         const TCHAR* PropPath = I < 2 ? TEXT("/Game/Hotel/Props/SM_Hotel_CallPanel_01.SM_Hotel_CallPanel_01")
             : I == 2 ? TEXT("/Game/Hotel/Props/SM_Hotel_Keycard_01.SM_Hotel_Keycard_01") : nullptr;
         if (PropPath)
         {
             if (auto* Prop = LoadObject<UStaticMesh>(nullptr, PropPath, nullptr, LOAD_NoWarn))
             {
+                Marker->EmptyOverrideMaterials();
                 Marker->SetStaticMesh(Prop);
                 Marker->SetRelativeScale3D(FVector::OneVector);
-                Marker->SetRelativeLocation(Points[I]);
+                Marker->SetRelativeLocation(I == 2 ? Points[I] - FVector(0,0,19) : Points[I]);
             }
         }
         auto* Sign = CreateDefaultSubobject<UTextRenderComponent>(FName(*FString::Printf(TEXT("Sign%d"), I)));
@@ -90,13 +130,8 @@ ANoiseArena::ANoiseArena()
         Sign->SetText(FText::FromString(Labels[I]));
         Sign->SetHorizontalAlignment(EHTA_Center);
         Sign->SetTextRenderColor(Colors[I]);
-        Sign->SetWorldSize(28.f);
-        auto* Light = CreateDefaultSubobject<UPointLightComponent>(FName(*FString::Printf(TEXT("Light%d"), I)));
-        Light->SetupAttachment(GetRootComponent());
-        Light->SetRelativeLocation(Points[I] + FVector(0, 0, 225));
-        Light->SetLightColor(FLinearColor(Colors[I]));
-        Light->SetIntensity(3300.f);
-        Light->SetAttenuationRadius(1050.f);
+        Sign->SetWorldSize(12.f);
+
     }
 }
 
